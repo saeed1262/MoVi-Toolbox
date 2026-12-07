@@ -46,6 +46,9 @@ def matobj2dict(matobj):
     ndict = {}
     for fieldname in matobj._fieldnames:
         attr = matobj.__dict__[fieldname]
+        if fieldname == "move" and isinstance(attr, mat_struct):
+            # squeeze_me unwraps a 1x1 cell; keep the move_0 naming used for longer cells
+            attr = np.array([attr], dtype=object)
         if isinstance(attr, mat_struct):
             ndict[fieldname] = matobj2dict(attr)
         elif isinstance(attr, np.ndarray) and fieldname == "move":

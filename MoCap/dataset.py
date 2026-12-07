@@ -17,8 +17,7 @@ class MoViAMASS(Dataset):
         self.motions = []
         for f in mat_files:
             subject = mat2dict(f)
-            # mat2dict names motions move_0, move_1, ... (just "move" if there is only one)
-            moves = sorted((k for k in subject if k.startswith("move")), key=lambda k: int(k.split("_")[-1]) if "_" in k else 0)
+            moves = sorted((k for k in subject if k.startswith("move_")), key=lambda k: int(k.split("_")[1]))
             for k in moves:
                 m = subject[k]
                 self.motions.append(

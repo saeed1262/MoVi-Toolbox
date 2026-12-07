@@ -44,6 +44,16 @@ def test_mat2dict_and_ntuple(tmp_path):
     assert dict2ntuple(d["move_0"]).description == "motion 0"
 
 
+def test_mat2dict_single_move_is_move_0(tmp_path):
+    f = str(tmp_path / "v3d.mat")
+    moves = np.empty((1, 1), dtype=object)
+    moves[0, 0] = {"flags30": np.array([[3, 6], [10, 12]]), "motions_list": np.array(["walking", "jogging"], dtype=object)}
+    sio.savemat(f, {"Subject_1_F": {"id": "Subject_1", "move": moves}})
+    d = mat2dict(f)
+    assert "move" not in d
+    np.testing.assert_array_equal(d["move_0"]["flags30"], [[3, 6], [10, 12]])
+
+
 def test_mat2dict_without_struct_raises(tmp_path):
     f = str(tmp_path / "plain.mat")
     sio.savemat(f, {"x": np.ones(3)})
