@@ -1,14 +1,10 @@
 import os
-import collections
+import collections.abc
 import re
 
 import numpy as np
 import scipy.io as sio
-import torch
-from tqdm import tqdm
-
-from human_body_prior.body_model.body_model import BodyModel
-from human_body_prior.tools.omni_tools import copy2cpu as c2c
+from scipy.io.matlab import mat_struct
 
 
 # Converting MoVi style mat file to nested dictionary
@@ -27,10 +23,13 @@ def mat2dict(filename):
     data = sio.loadmat(filename, struct_as_record=False, squeeze_me=True)
 
     # Converting mat-objects to a dictionary
+    data_out = None
     for key in data:
         if key != "__header__" and key != "__global__" and key != "__version__":
-            if isinstance(data[key], sio.matlab.mio5_params.mat_struct):
+            if isinstance(data[key], mat_struct):
                 data_out = matobj2dict(data[key])
+    if data_out is None:
+        raise ValueError(f"No MATLAB struct found in {filename}")
     return data_out
 
 
@@ -39,7 +38,7 @@ def matobj2dict(matobj):
     to a nested python dictionaries
 
     Arguments:
-        matobj {sio.matlab.mio5_params.mat_struct} -- nested mat object
+        matobj {scipy.io.matlab.mat_struct} -- nested mat object
 
     Returns:
         dict -- a nested dictionary
@@ -47,7 +46,7 @@ def matobj2dict(matobj):
     ndict = {}
     for fieldname in matobj._fieldnames:
         attr = matobj.__dict__[fieldname]
-        if isinstance(attr, sio.matlab.mio5_params.mat_struct):
+        if isinstance(attr, mat_struct):
             ndict[fieldname] = matobj2dict(attr)
         elif isinstance(attr, np.ndarray) and fieldname == "move":
             for ind, val in np.ndenumerate(attr):
@@ -107,7 +106,7 @@ def dict2ntuple(ndict):
         namedTuple -- a nested namedTuple object
     """
 
-    if isinstance(ndict, collections.Mapping) and not isinstance(ndict, ProtectedDict):
+    if isinstance(ndict, collections.abc.Mapping) and not isinstance(ndict, ProtectedDict):
         for key, value in ndict.items():
             ndict[key] = dict2ntuple(value)
         return dict2tuple(ndict)
@@ -127,37 +126,37 @@ class ProtectedDict:
     """
 
 
-def amass_fk(npz_data_path, bm_path):
-    if torch.cuda.is_available():
-        comp_device = torch.device("cuda")
-    else:
-        comp_device = torch.device("cpu")
-    bm = BodyModel(bm_path=bm_path, batch_size=1, num_betas=10).to(
-        comp_device
-    )
+def amass_fk(npz_data_path, bm_path, batch_size=512):
+    """Runs SMPL-H forward kinematics on an AMASS npz file.
+
+    Returns:
+        joints {np.ndarray} -- (frames, 52, 3) joint locations in meters
+        verts {np.ndarray} -- (frames, 6890, 3) mesh vertices in meters
+    """
+    import torch
+    from human_body_prior.body_model.body_model import BodyModel
+
+    comp_device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    bm = BodyModel(bm_fname=bm_path, num_betas=10).to(comp_device)
     bdata = np.load(npz_data_path)
-    root_orient = torch.Tensor(bdata["poses"][:, :3]).to(comp_device)
-    pose_body = torch.Tensor(bdata["poses"][:, 3:66]).to(comp_device)
-    pose_hand = torch.Tensor(bdata["poses"][:, 66:]).to(comp_device)
-    betas = torch.Tensor(bdata["betas"][:10][np.newaxis]).to(comp_device)
-    rootTranslation = bdata["trans"]
-    s1, s2 = rootTranslation.shape
-    trans = np.expand_dims(rootTranslation, 1)
-    joints = np.zeros((bdata["poses"].shape[0], 52, 3))
-    verts = np.zeros((bdata["poses"].shape[0], 6890, 3))
-    count = 0
-    num_frames = bdata["poses"].shape[0]
-    for fId in tqdm(range(1, num_frames)):
-        body = bm(
-            pose_body=pose_body[fId : fId + 1],
-            pose_hand=pose_hand[fId : fId + 1],
-            betas=betas,
-            root_orient=root_orient[fId : fId + 1],
-        )
-        joints[count] = c2c(body.Jtr[0]) + trans[count]
-        verts[count] = c2c(body.v[0]) + trans[count]
-        count += 1
-    return joints, verts
+    poses = torch.tensor(bdata["poses"], dtype=torch.float32, device=comp_device)
+    trans = torch.tensor(bdata["trans"], dtype=torch.float32, device=comp_device)
+    betas = torch.tensor(bdata["betas"][:10][np.newaxis], dtype=torch.float32, device=comp_device)
+
+    joints, verts = [], []
+    with torch.no_grad():
+        for start in range(0, poses.shape[0], batch_size):
+            p = poses[start : start + batch_size]
+            body = bm(
+                root_orient=p[:, :3],
+                pose_body=p[:, 3:66],
+                pose_hand=p[:, 66:],
+                betas=betas.expand(p.shape[0], -1),
+                trans=trans[start : start + batch_size],
+            )
+            joints.append(body.Jtr.cpu().numpy())
+            verts.append(body.v.cpu().numpy())
+    return np.concatenate(joints), np.concatenate(verts)
 
 
 def npz2movi(npz_bdata_path, bm_path, savefile=False):
