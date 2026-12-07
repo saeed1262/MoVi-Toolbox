@@ -1,15 +1,7 @@
-import torch
 import numpy as np
-from tqdm import tqdm
-
 import matplotlib
 import matplotlib.pyplot as plt
-from mpl_toolkits.mplot3d import Axes3D
 from matplotlib.animation import FuncAnimation
-from IPython import get_ipython
-
-from human_body_prior.body_model.body_model import BodyModel
-from human_body_prior.tools.omni_tools import copy2cpu as c2c
 
 
 class Ax3DPose(object):
@@ -131,7 +123,7 @@ class Ax3DPose(object):
                 c = ccolor
 
             self.plots.append(
-                self.ax.plot(x, y, z, lw=3, c=c if self.LR[i] else rcolor)
+                self.ax.plot(x, y, z, lw=3, c=c)
             )
 
         self.ax.set_xlabel("x")
@@ -174,7 +166,7 @@ class Ax3DPose(object):
 
 def play_motion(joints, output="HTML"):
     fig = plt.figure()
-    ax = plt.gca(projection="3d")
+    ax = fig.add_subplot(projection="3d")
     ob = Ax3DPose(ax, joints)
 
     if output == "interactive":

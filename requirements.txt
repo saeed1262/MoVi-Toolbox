@@ -1,0 +1,8 @@
+numpy
+scipy>=1.8
+matplotlib>=3.3
+opencv-python
+torch
+# body model (only needed for amass_fk / npz2movi); pinned because its BodyModel API changed in 2.x.
+# It requires Python 3.11 or 3.12.
+human_body_prior @ git+https://github.com/nghorbani/human_body_prior@6b883ecc3000697409a8caa2744523afe041e48a

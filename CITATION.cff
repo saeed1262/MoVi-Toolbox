@@ -1,0 +1,31 @@
+cff-version: 1.2.0
+message: "If you use this code or the MoVi dataset, please cite the paper below."
+title: "MoVi-Toolbox"
+authors:
+  - family-names: Ghorbani
+    given-names: Saeed
+url: "https://github.com/saeed1262/MoVi-Toolbox"
+preferred-citation:
+  type: article
+  title: "MoVi: A large multi-purpose human motion and video dataset"
+  authors:
+    - family-names: Ghorbani
+      given-names: Saeed
+    - family-names: Mahdaviani
+      given-names: Kimia
+    - family-names: Thaler
+      given-names: Anne
+    - family-names: Kording
+      given-names: Konrad
+    - family-names: Cook
+      given-names: Douglas James
+    - family-names: Blohm
+      given-names: Gunnar
+    - family-names: Troje
+      given-names: Nikolaus F.
+  journal: "PLOS ONE"
+  volume: 16
+  issue: 6
+  start: e0253157
+  year: 2021
+  doi: "10.1371/journal.pone.0253157"
